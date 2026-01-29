@@ -1,0 +1,267 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Advanced Smart Stopwatch</title>
+
+<style>
+:root{
+  --bg1:#0f0c29;
+  --bg2:#302b63;
+  --accent:#6a11cb;
+}
+
+*{
+  margin:0;
+  padding:0;
+  box-sizing:border-box;
+  font-family:'Poppins',sans-serif;
+}
+
+body{
+  min-height:100vh;
+  display:flex;
+  justify-content:center;
+  align-items:center;
+  background:linear-gradient(135deg,var(--bg1),var(--bg2));
+  color:white;
+}
+
+.app{
+  width:360px;
+  background:rgba(255, 255, 255, 0.12);
+  backdrop-filter:blur(18px);
+  padding:25px;
+  border-radius:22px;
+  box-shadow:0 20px 45px rgba(0,0,0,0.5);
+  text-align:center;
+}
+
+h1{ margin-bottom:10px; }
+
+select{
+  width:100%;
+  padding:8px;
+  border-radius:10px;
+  border:none;
+  margin:6px 0;
+}
+
+.time{
+  font-size:1.7rem;
+  margin:15px 0;
+  font-weight:600;
+}
+
+.buttons{
+  display:flex;
+  flex-wrap:wrap;
+  gap:8px;
+  justify-content:center;
+}
+
+button{
+  border:none;
+  padding:9px 16px;
+  border-radius:25px;
+  background:linear-gradient(135deg,var(--accent),#2575fc);
+  color:white;
+  cursor:pointer;
+  transition:.3s;
+}
+
+button:hover{ transform:scale(1.05); }
+
+button:disabled{
+  opacity:.4;
+  cursor:not-allowed;
+}
+
+.laps,.history{
+  margin-top:15px;
+  max-height:120px;
+  overflow-y:auto;
+  font-size:.85rem;
+}
+
+li{
+  padding:4px 0;
+  border-bottom:1px solid rgba(255,255,255,.2);
+}
+
+.mode{
+  font-size:.8rem;
+  opacity:.8;
+}
+</style>
+</head>
+
+<body>
+
+<div class="app">
+<h1>⏱ Smart Stopwatch</h1>
+
+<div class="mode">Mode</div>
+<select id="mode">
+  <option value="normal">Normal</option>
+  <option value="training">Lap Training</option>
+  <option value="focus">Focus (Best Lap)</option>
+</select>
+
+<div class="mode">Theme</div>
+<select id="theme">
+  <option value="purple">Neon Purple</option>
+  <option value="blue">Ocean Blue</option>
+  <option value="green">Emerald Green</option>
+  <option value="dark">Dark Classic</option>
+</select>
+
+<div class="time" id="display">00:00:00.000</div>
+
+<div class="buttons">
+  <button id="start">Start</button>
+  <button id="pause" disabled>Pause</button>
+  <button id="resume" disabled>Resume</button>
+  <button id="lap" disabled>Lap</button>
+  <button id="reset" disabled>Reset</button>
+</div>
+
+<h3>Laps</h3>
+<ol class="laps" id="laps"></ol>
+
+<h3>History</h3>
+<ol class="history" id="history"></ol>
+<button onclick="clearHistory()">Clear History</button>
+</div>
+
+<script>
+let startTime=0,elapsed=0,timer;
+let laps=[],bestLap=null;
+
+const d=document.getElementById("display");
+const lapBox=document.getElementById("laps");
+const historyBox=document.getElementById("history");
+
+function format(ms){
+ let h=Math.floor(ms/3600000);
+ let m=Math.floor(ms/60000)%60;
+ let s=Math.floor(ms/1000)%60;
+ let x=ms%1000;
+ return `${String(h).padStart(2,'0')}:${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}.${String(x).padStart(3,'0')}`;
+}
+
+function tick(){
+ elapsed=Math.floor(performance.now()-startTime);
+ d.textContent=format(elapsed);
+}
+
+start.onclick=()=>{
+ startTime=performance.now();
+ timer=setInterval(tick,10);
+ start.disabled=true;
+ pause.disabled=false;
+ lap.disabled=false;
+ reset.disabled=false;
+};
+
+pause.onclick=()=>{
+ clearInterval(timer);
+ pause.disabled=true;
+ resume.disabled=false;
+ lap.disabled=true;
+};
+
+resume.onclick=()=>{
+ startTime=performance.now()-elapsed;
+ timer=setInterval(tick,10);
+ pause.disabled=false;
+ resume.disabled=true;
+ lap.disabled=false;
+};
+
+reset.onclick=()=>{
+ clearInterval(timer);
+ saveHistory();
+ elapsed=0;
+ d.textContent="00:00:00.000";
+ lapBox.innerHTML="";
+ laps=[];
+ bestLap=null;
+ start.disabled=false;
+ pause.disabled=true;
+ resume.disabled=true;
+ lap.disabled=true;
+ reset.disabled=true;
+};
+
+lap.onclick=()=>{
+ const mode=document.getElementById("mode").value;
+ let diff=laps.length?elapsed-laps[laps.length-1]:elapsed;
+ laps.push(elapsed);
+
+ let li=document.createElement("li");
+ li.textContent=`Lap ${laps.length}: ${format(elapsed)} (+${format(diff)})`;
+
+ if(mode==="focus"){
+   if(bestLap===null || diff<bestLap){
+     bestLap=diff;
+     li.style.color="#00ffcc";
+   }
+ }
+
+ lapBox.appendChild(li);
+};
+
+function saveHistory(){
+ if(elapsed>0){
+   let h=JSON.parse(localStorage.getItem("history")||"[]");
+   h.unshift(format(elapsed));
+   localStorage.setItem("history",JSON.stringify(h.slice(0,5)));
+   loadHistory();
+ }
+}
+
+function loadHistory(){
+ historyBox.innerHTML="";
+ let h=JSON.parse(localStorage.getItem("history")||"[]");
+ h.forEach(t=>{
+   let li=document.createElement("li");
+   li.textContent=t;
+   historyBox.appendChild(li);
+ });
+}
+loadHistory();
+
+function clearHistory(){
+ localStorage.removeItem("history");
+ loadHistory();
+}
+
+theme.onchange=()=>{
+ const r=document.documentElement.style;
+ if(theme.value==="purple"){
+   r.setProperty("--bg1","#0f0c29");
+   r.setProperty("--bg2","#302b63");
+   r.setProperty("--accent","#6a11cb");
+ }
+ if(theme.value==="blue"){
+   r.setProperty("--bg1","#001f3f");
+   r.setProperty("--bg2","#0074D9");
+   r.setProperty("--accent","#00c6ff");
+ }
+ if(theme.value==="green"){
+   r.setProperty("--bg1","#003300");
+   r.setProperty("--bg2","#00aa66");
+   r.setProperty("--accent","#00ff99");
+ }
+ if(theme.value==="dark"){
+   r.setProperty("--bg1","#000");
+   r.setProperty("--bg2","#111");
+   r.setProperty("--accent","#444");
+ }
+};
+</script>
+
+</body>
+</html>
